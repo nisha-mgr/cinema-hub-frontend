@@ -1,66 +1,68 @@
 import axios from 'axios'
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
+// All requests go through the Vite proxy: /django/login/ -> http://127.0.0.1:8000/login/
+// (see vite.config.js). This keeps cookies and CSRF working without CORS.
+export const API_URL = '/django'
 
-// Where the JWT tokens are kept in the browser.
-export const tokenStore = {
-  access: () => localStorage.getItem('access'),
-  refresh: () => localStorage.getItem('refresh'),
-  set: ({ access, refresh }) => {
-    if (access) localStorage.setItem('access', access)
-    if (refresh) localStorage.setItem('refresh', refresh)
-  },
-  clear: () => {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-  },
-}
+// Direct link to Django itself. Only used for "Open in Django Admin" links.
+// Uses the same hostname as this page so the login cookie is shared (cookies ignore ports).
+export const DJANGO_URL =
+  import.meta.env.VITE_DJANGO_URL || `${window.location.protocol}//${window.location.hostname}:8000`
 
-const api = axios.create({ baseURL: API_URL })
-
-// 1) Send the access token with every request.
-api.interceptors.request.use((config) => {
-  const token = tokenStore.access()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
+const api = axios.create({
+  baseURL: API_URL,
+  withCredentials: true,
 })
 
-// 2) If the access token expired (401), get a new one with the refresh token and retry once.
-let refreshing = null
+// Get a cookie by name
+export function getCookie(name) {
+  const cookies = document.cookie.split(';')
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const original = error.config
-    const isLoginCall = original?.url?.includes('auth/token')
+  for (const cookie of cookies) {
+    const [key, ...value] = cookie.trim().split('=')
 
-    if (error.response?.status === 401 && !original._retry && !isLoginCall && tokenStore.refresh()) {
-      original._retry = true
-      try {
-        refreshing =
-          refreshing ||
-          axios
-            .post(`${API_URL}/auth/token/refresh/`, { refresh: tokenStore.refresh() })
-            .finally(() => {
-              refreshing = null
-            })
-        const { data } = await refreshing
-        tokenStore.set({ access: data.access })
-        original.headers.Authorization = `Bearer ${data.access}`
-        return api(original)
-      } catch {
-        tokenStore.clear()
-        window.location.assign('/login')
-      }
+    if (key === name) {
+      return decodeURIComponent(value.join('='))
     }
-    return Promise.reject(error)
-  },
-)
+  }
 
-// Turn an axios error into a message you can show on screen.
-export function errorMessage(error, fallback = 'Something went wrong. Please try again.') {
-  if (!error.response) return 'Cannot reach the server. Is the Django backend running?'
-  return error.response.data?.detail || fallback
+  return null
+}
+
+// Get a CSRF token from Django (the login page sets the csrftoken cookie)
+export async function getCsrfToken() {
+  await api.get('/login/')
+
+  const token = getCookie('csrftoken')
+
+  if (!token) {
+    throw new Error('CSRF token not found. Please refresh the page and try again.')
+  }
+
+  return token
+}
+
+// Turn any axios error into a message that is safe to show to the user.
+export function errorMessage(error) {
+  if (!error.response) {
+    return error.message && !error.request
+      ? error.message
+      : 'Cannot connect to Django. Make sure the backend server is running.'
+  }
+
+  const status = error.response.status
+  const method = (error.config?.method || 'get').toLowerCase()
+
+  if (status === 403) {
+    return method === 'get'
+      ? 'You do not have permission to view this.'
+      : 'CSRF verification failed. Please refresh and try again.'
+  }
+
+  if (status === 404) return 'The requested backend URL was not found.'
+  if (status >= 500) return 'A server error occurred. Please try again later.'
+
+  return `Request failed with status ${status}.`
 }
 
 export default api

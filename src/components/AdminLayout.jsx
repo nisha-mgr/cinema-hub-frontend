@@ -31,8 +31,8 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false) // mobile sidebar
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()
     navigate('/login', { replace: true })
   }
 
