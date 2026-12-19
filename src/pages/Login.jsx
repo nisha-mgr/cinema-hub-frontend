@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, User } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { errorMessage } from '../api/axios'
 import Logo from '../components/Logo'
 
 export default function Login() {
@@ -24,9 +23,7 @@ export default function Login() {
       await login(username.trim(), password)
       navigate('/admin', { replace: true })
     } catch (err) {
-      if (err.response?.status === 401) setError('Invalid username or password.')
-      else if (err.isAxiosError) setError(errorMessage(err))
-      else setError(err.message) // e.g. account is not a Platform Administrator
+      setError(err.message || 'Something went wrong. Please try again.')
     } finally {
       setSubmitting(false)
     }

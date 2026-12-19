@@ -1,52 +1,83 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import api, { tokenStore } from '../api/axios'
+
+import { createContext, useContext, useState } from 'react'
+import axios, { getCsrfToken, getCookie, errorMessage } from '../api/axios'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true) // true while we check an existing login
-
-  // On page load: if a token is saved, ask the backend who we are.
-  useEffect(() => {
-    async function restore() {
-      if (!tokenStore.access()) {
-        setLoading(false)
-        return
-      }
-      try {
-        const { data } = await api.get('/auth/me/')
-        if (data.is_admin) setUser(data)
-        else tokenStore.clear()
-      } catch {
-        tokenStore.clear()
-      } finally {
-        setLoading(false)
-      }
+  const [user, setUser] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('user')
+      return savedUser ? JSON.parse(savedUser) : null
+    } catch {
+      localStorage.removeItem('user')
+      return null
     }
-    restore()
-  }, [])
+  })
+
+  const [loading, setLoading] = useState(false)
 
   async function login(username, password) {
-    const { data: tokens } = await api.post('/auth/token/', { username, password })
-    tokenStore.set(tokens)
-    const { data: me } = await api.get('/auth/me/')
-    if (!me.is_admin) {
-      tokenStore.clear()
-      throw new Error('This account is not a Platform Administrator.')
+    setLoading(true)
+
+    try {
+      // Get Django CSRF token
+      await getCsrfToken()
+
+      const csrfToken = getCookie('csrftoken')
+
+      // Send credentials to your existing Django login URL
+      const formData = new URLSearchParams()
+      formData.append('username', username)
+      formData.append('password', password)
+
+      await axios.post('/login/', formData, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-CSRFToken': csrfToken,
+        },
+      })
+
+      // Django stores the authenticated session in a cookie
+      const userData = { username }
+
+      localStorage.setItem('user', JSON.stringify(userData))
+      setUser(userData)
+
+      return userData
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    } finally {
+      setLoading(false)
     }
-    setUser(me)
   }
 
-  function logout() {
-    tokenStore.clear()
-    setUser(null)
+  async function logout() {
+    try {
+      await axios.get('/logout/')
+    } finally {
+      localStorage.removeItem('user')
+      localStorage.removeItem('access')
+      localStorage.removeItem('refresh')
+      setUser(null)
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider
+      value={{ user, login, logout, loading, setUser }}
+    >
+      {children}
+    </AuthContext.Provider>
   )
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const useAuth = () => useContext(AuthContext)
+export function useAuth() {
+  const context = useContext(AuthContext)
+
+  if (!context) {
+    throw new Error('useAuth must be used inside AuthProvider')
+  }
+
+  return context
+}

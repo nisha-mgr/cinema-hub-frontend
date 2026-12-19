@@ -1,74 +1,96 @@
-import { Fragment, useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
-import { cinemaAction, getCinemas } from '../../api/adminApi'
-import { errorMessage } from '../../api/axios'
+import { useEffect, useState } from 'react'
+import { Check, ExternalLink, Loader2, X } from 'lucide-react'
 import StatusBadge from '../../components/StatusBadge'
+import { cinemaAction, getCinemas } from '../../api/adminApi'
+import { DJANGO_URL, errorMessage } from '../../api/axios'
 
-const tabs = ['all', 'pending', 'active', 'suspended', 'rejected']
+const tabs = [
+  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+]
 
-// Which buttons each status gets (BR-08, BR-10, BR-12)
-const actionsFor = {
-  pending: [
-    { action: 'approve', label: 'Approve', style: 'bg-emerald-600 hover:bg-emerald-700' },
-    { action: 'reject', label: 'Reject', style: 'bg-red-600 hover:bg-red-700', confirm: true },
-  ],
-  rejected: [{ action: 'approve', label: 'Approve', style: 'bg-emerald-600 hover:bg-emerald-700' }],
-  active: [{ action: 'suspend', label: 'Suspend', style: 'bg-orange-600 hover:bg-orange-700', confirm: true }],
-  suspended: [{ action: 'reactivate', label: 'Reactivate', style: 'bg-emerald-600 hover:bg-emerald-700' }],
+function messageOf(err) {
+  return err.response || err.request ? errorMessage(err) : err.message
 }
 
 export default function CinemaPartners() {
-  const [cinemas, setCinemas] = useState([])
-  const [tab, setTab] = useState('all')
+  const [filter, setFilter] = useState('all')
+  const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState(null) // row whose action is running
-  const [openId, setOpenId] = useState(null) // row whose details are expanded
+  const [reloadKey, setReloadKey] = useState(0) // change it to reload the list
 
   useEffect(() => {
-    getCinemas()
-      .then(setCinemas)
-      .catch((err) => setError(errorMessage(err, 'Could not load cinemas.')))
-      .finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
 
-  async function handleAction(cinema, { action, label, confirm }) {
-    if (confirm && !window.confirm(`${label} "${cinema.name}"?`)) return
-    setBusyId(cinema.id)
+    getCinemas()
+      .then((data) => {
+        if (cancelled) return
+        setApplications(data)
+        setError('')
+      })
+      .catch((err) => {
+        if (!cancelled) setError(messageOf(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
+
+  async function handleAction(id, action) {
+    setBusyId(id)
+    setError('')
     try {
-      const updated = await cinemaAction(cinema.id, action)
-      setCinemas((list) => list.map((c) => (c.id === updated.id ? updated : c)))
-      setError('')
+      await cinemaAction(id, action)
+      setReloadKey((k) => k + 1) // refresh the list
     } catch (err) {
-      setError(errorMessage(err))
+      setError(messageOf(err))
     } finally {
       setBusyId(null)
     }
   }
 
-  const count = (t) => (t === 'all' ? cinemas.length : cinemas.filter((c) => c.status === t).length)
-  const visible = tab === 'all' ? cinemas : cinemas.filter((c) => c.status === tab)
+  const visible = filter === 'all' ? applications : applications.filter((a) => a.status === filter)
+  const countOf = (value) =>
+    value === 'all' ? applications.length : applications.filter((a) => a.status === value).length
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Cinema Partners & Tenants</h1>
-        <p className="mt-1 text-sm text-muted">
-          Review registration applications, approve or reject them, and suspend cinemas that break platform
-          policies.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Cinema Partners & Tenants</h1>
+          <p className="mt-1 text-sm text-muted">
+            Review registration applications, then approve or reject them.
+          </p>
+        </div>
+        <a
+          href={`${DJANGO_URL}/admin/accounts/cinemaapplication/`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted transition hover:border-brand hover:text-brand"
+        >
+          Open in Django Admin <ExternalLink size={14} />
+        </a>
       </div>
 
+      {/* Status filter */}
       <div className="flex flex-wrap gap-2">
         {tabs.map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${
-              tab === t ? 'bg-brand text-white' : 'bg-surface-2 text-slate-300 hover:text-white'
+            key={t.value}
+            onClick={() => setFilter(t.value)}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+              filter === t.value ? 'bg-brand text-white' : 'bg-surface-2 text-muted hover:text-white'
             }`}
           >
-            {t} ({count(t)})
+            {t.label} ({countOf(t.value)})
           </button>
         ))}
       </div>
@@ -80,73 +102,68 @@ export default function CinemaPartners() {
       )}
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-        {loading ? (
-          <p className="p-8 text-center text-sm text-muted">Loading cinemas...</p>
-        ) : visible.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted">No cinemas in this list.</p>
-        ) : (
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-[11px] uppercase tracking-wider text-muted">
-              <tr className="border-b border-line">
-                <th className="px-5 py-3">Cinema</th>
-                <th className="px-5 py-3">City</th>
-                <th className="px-5 py-3">Owner</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr>
+              <th className="px-5 py-3">Cinema</th>
+              <th className="px-5 py-3">City</th>
+              <th className="px-5 py-3">Manager</th>
+              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
+              <tr>
+                <td colSpan={5} className="px-5 py-10 text-center text-muted">
+                  <Loader2 size={18} className="mx-auto animate-spin" />
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {visible.map((c) => (
-                <Fragment key={c.id}>
-                  <tr className="border-b border-line/60">
-                    <td className="px-5 py-4">
-                      <button
-                        onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                        className="font-semibold hover:text-brand"
-                      >
-                        {c.name}
-                      </button>
-                    </td>
-                    <td className="px-5 py-4 text-muted">{c.city}</td>
-                    <td className="px-5 py-4 text-muted">{c.owner_username}</td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={c.status} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-2">
-                        {busyId === c.id ? (
-                          <Loader2 size={18} className="animate-spin text-muted" />
-                        ) : (
-                          (actionsFor[c.status] || []).map((a) => (
-                            <button
-                              key={a.action}
-                              onClick={() => handleAction(c, a)}
-                              className={`rounded-md px-3 py-1.5 text-xs font-bold text-white ${a.style}`}
-                            >
-                              {a.label}
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  {openId === c.id && (
-                    <tr className="border-b border-line/60 bg-bg/60">
-                      <td colSpan={5} className="px-5 py-4 text-sm text-muted">
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <div>Address: <span className="text-slate-200">{c.address}</span></div>
-                          <div>Cinema phone: <span className="text-slate-200">{c.phone}</span></div>
-                          <div>Cinema email: <span className="text-slate-200">{c.email}</span></div>
-                          <div>Owner email: <span className="text-slate-200">{c.owner_email}</span></div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
+            )}
+
+            {!loading && visible.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-5 py-10 text-center text-muted">
+                  No applications found.
+                </td>
+              </tr>
+            )}
+
+            {!loading &&
+              visible.map((a) => (
+                <tr key={a.id} className="border-b border-line last:border-0">
+                  <td className="px-5 py-4 font-bold">{a.name}</td>
+                  <td className="px-5 py-4">{a.city}</td>
+                  <td className="px-5 py-4">{a.manager}</td>
+                  <td className="px-5 py-4">
+                    <StatusBadge status={a.status} />
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="flex justify-end gap-2">
+                      {a.status !== 'approved' && (
+                        <button
+                          onClick={() => handleAction(a.id, 'approve')}
+                          disabled={busyId === a.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                        >
+                          <Check size={14} /> Approve
+                        </button>
+                      )}
+                      {a.status === 'pending' && (
+                        <button
+                          onClick={() => handleAction(a.id, 'reject')}
+                          disabled={busyId === a.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-bold text-red-400 transition hover:bg-red-500/25 disabled:opacity-50"
+                        >
+                          <X size={14} /> Reject
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
               ))}
-            </tbody>
-          </table>
-        )}
+          </tbody>
+        </table>
       </div>
     </div>
   )

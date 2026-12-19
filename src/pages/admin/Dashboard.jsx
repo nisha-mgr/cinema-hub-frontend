@@ -1,41 +1,42 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, CheckCircle2, Clapperboard, Store, Ticket } from 'lucide-react'
-import { getCinemas, getDashboard } from '../../api/adminApi'
-import { errorMessage } from '../../api/axios'
+import { Banknote, CheckCircle2, Clapperboard, Clock, Store, Ticket, Users } from 'lucide-react'
 import StatCard from '../../components/StatCard'
-import StatusBadge from '../../components/StatusBadge'
+import { getDashboard } from '../../api/adminApi'
+import { errorMessage } from '../../api/axios'
 
-// Project rules shown on the prototype's dashboard
-const rules = [
-  'Alphanumeric 8-character verification code only (no QR/barcode dependency)',
-  'Standard ticketing with zero paid subscription/membership tiers',
-  'Integrated eSewa payment gateway with automated payout settlements',
+// Platform Administrator modules from the project BR, and whether they are built yet.
+const modules = [
+  { label: 'Cinema Management', text: 'Review registrations, approve or reject cinemas', to: '/admin/cinemas', ready: true },
+  { label: 'User Management', text: 'Manage customer, cinema and admin accounts', to: '/admin/users', ready: false },
+  { label: 'Movie Catalog', text: 'Add and update movies in the central catalog', to: '/admin/movies', ready: false },
+  { label: 'Bookings & Payments', text: 'Monitor bookings and payment statuses', to: '/admin/bookings', ready: false },
+  { label: 'Reports & Analytics', text: 'Platform-wide sales, trends and cinema performance', to: '/admin/reports', ready: false },
+  { label: 'Platform Management', text: 'Settings, notifications, complaints, promotions', to: '/admin/settings', ready: false },
 ]
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null)
-  const [cinemas, setCinemas] = useState([])
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([getDashboard(), getCinemas()])
-      .then(([s, c]) => {
-        setStats(s)
-        setCinemas(c)
+    let cancelled = false
+
+    getDashboard()
+      .then((data) => {
+        if (!cancelled) setStats(data)
       })
-      .catch((err) => setError(errorMessage(err, 'Could not load the dashboard.')))
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        if (!cancelled) setError(err.response || err.request ? errorMessage(err) : err.message)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
-  if (loading) return <p className="text-muted">Loading dashboard...</p>
-  if (error)
-    return (
-      <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-300">
-        {error}
-      </div>
-    )
+  // Empty until loaded (StatCard shows "-" for null/undefined)
+  const s = stats || {}
 
   return (
     <div className="space-y-8">
@@ -54,85 +55,43 @@ export default function Dashboard() {
         </Link>
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Revenue"
-          value={stats.total_revenue}
-          note="Available once bookings are built"
-          icon={Banknote}
-        />
-        <StatCard
-          label="Total Ticket Sales"
-          value={stats.total_tickets}
-          note="Available once bookings are built"
-          icon={Ticket}
-        />
-        <StatCard
-          label="Partner Cinemas"
-          value={stats.active_cinemas}
-          note={`${stats.pending_cinemas} pending · ${stats.suspended_cinemas} suspended`}
-          icon={Store}
-        />
-        <StatCard
-          label="Active Movies"
-          value={stats.active_movies}
-          note="Available once movies are built"
-          icon={Clapperboard}
-        />
+        <StatCard label="Partner Cinemas" value={s.partner_cinemas} note="Approved applications" icon={Store} />
+        <StatCard label="Pending Applications" value={s.pending_applications} note="Waiting for your review" icon={Clock} />
+        <StatCard label="Registered Customers" value={s.customers} note="Customer accounts" icon={Users} />
+        <StatCard label="Total Applications" value={s.total_applications} note="All time" icon={CheckCircle2} />
+        <StatCard label="Total Revenue" value={s.total_revenue} note="Available once bookings are built" icon={Banknote} />
+        <StatCard label="Total Ticket Sales" value={s.total_ticket_sales} note="Available once bookings are built" icon={Ticket} />
+        <StatCard label="Active Movies" value={s.active_movies} note="Available once movies are built" icon={Clapperboard} />
       </div>
 
       <section className="rounded-xl border border-line bg-surface p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Store size={18} className="text-brand" /> Partner Cinemas
-            </h2>
-            <p className="text-sm text-muted">Registered cinemas and their status</p>
-          </div>
-          <span className="text-xs font-bold uppercase text-muted">{stats.total_cinemas} registered</span>
-        </div>
-
-        {cinemas.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">No cinemas have registered yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-wider text-muted">
-                <tr className="border-b border-line">
-                  <th className="py-3 pr-4">Cinema</th>
-                  <th className="py-3 pr-4">City</th>
-                  <th className="py-3 pr-4">Status</th>
-                  <th className="py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cinemas.slice(0, 6).map((c) => (
-                  <tr key={c.id} className="border-b border-line/60 last:border-0">
-                    <td className="py-3 pr-4 font-semibold">{c.name}</td>
-                    <td className="py-3 pr-4 text-muted">{c.city}</td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge status={c.status} />
-                    </td>
-                    <td className="py-3 text-right">
-                      <Link to="/admin/cinemas" className="text-xs font-bold text-brand hover:underline">
-                        {c.status === 'pending' ? 'Review' : 'View Details'}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-xl border border-line bg-surface p-6">
-        <h2 className="mb-4 text-lg font-bold">Project Architecture Rules</h2>
-        <ul className="space-y-2">
-          {rules.map((r) => (
-            <li key={r} className="flex items-start gap-3 rounded-lg bg-bg px-4 py-3 text-sm">
-              <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
-              {r}
+        <h2 className="mb-4 text-lg font-bold">Administrator Modules</h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {modules.map((m) => (
+            <li key={m.to}>
+              <Link
+                to={m.to}
+                className="flex h-full items-start justify-between gap-3 rounded-lg bg-bg px-4 py-3 text-sm transition hover:ring-1 hover:ring-brand"
+              >
+                <span>
+                  <span className="block font-bold">{m.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{m.text}</span>
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    m.ready ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-500/15 text-slate-300'
+                  }`}
+                >
+                  {m.ready ? 'Available' : 'Soon'}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
