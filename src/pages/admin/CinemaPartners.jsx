@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Check, ExternalLink, Loader2, X } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import StatusBadge from '../../components/StatusBadge'
 import { cinemaAction, getCinemas } from '../../api/adminApi'
-import { DJANGO_URL, errorMessage } from '../../api/axios'
+import { errorMessage } from '../../api/axios'
 
 const tabs = [
   { value: 'all', label: 'All' },
@@ -63,21 +63,11 @@ export default function CinemaPartners() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Cinema Partners & Tenants</h1>
-          <p className="mt-1 text-sm text-muted">
-            Review registration applications, then approve or reject them.
-          </p>
-        </div>
-        <a
-          href={`${DJANGO_URL}/admin/accounts/cinemaapplication/`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted transition hover:border-brand hover:text-brand"
-        >
-          Open in Django Admin <ExternalLink size={14} />
-        </a>
+      <div>
+        <h1 className="text-3xl font-extrabold tracking-tight">Cinema Partners & Tenants</h1>
+        <p className="mt-1 text-sm text-muted">
+          Review registration applications, then approve or reject them.
+        </p>
       </div>
 
       {/* Status filter */}
