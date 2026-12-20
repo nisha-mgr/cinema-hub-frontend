@@ -1,83 +1,37 @@
-
 import { createContext, useContext, useState } from 'react'
-import axios, { getCsrfToken, getCookie, errorMessage } from '../api/axios'
 
 const AuthContext = createContext(null)
 
+function loadSaved() {
+  try {
+    const s = localStorage.getItem('chUser')
+    return s ? JSON.parse(s) : null
+  } catch {
+    localStorage.removeItem('chUser')
+    return null
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem('user')
-      return savedUser ? JSON.parse(savedUser) : null
-    } catch {
-      localStorage.removeItem('user')
-      return null
-    }
-  })
+  const [user, setUserState] = useState(loadSaved)
 
-  const [loading, setLoading] = useState(false)
-
-  async function login(username, password) {
-    setLoading(true)
-
-    try {
-      // Get Django CSRF token
-      await getCsrfToken()
-
-      const csrfToken = getCookie('csrftoken')
-
-      // Send credentials to your existing Django login URL
-      const formData = new URLSearchParams()
-      formData.append('username', username)
-      formData.append('password', password)
-
-      await axios.post('/login/', formData, {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'X-CSRFToken': csrfToken,
-        },
-      })
-
-      // Django stores the authenticated session in a cookie
-      const userData = { username }
-
-      localStorage.setItem('user', JSON.stringify(userData))
-      setUser(userData)
-
-      return userData
-    } catch (error) {
-      throw new Error(errorMessage(error))
-    } finally {
-      setLoading(false)
-    }
+  function setUser(u) {
+    if (u) localStorage.setItem('chUser', JSON.stringify(u))
+    else localStorage.removeItem('chUser')
+    setUserState(u)
   }
 
-  async function logout() {
-    try {
-      await axios.get('/logout/')
-    } finally {
-      localStorage.removeItem('user')
-      localStorage.removeItem('access')
-      localStorage.removeItem('refresh')
-      setUser(null)
-    }
+  function logout() {
+    setUser(null)
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, login, logout, loading, setUser }}
-    >
+    <AuthContext.Provider value={{ user, setUser, logout }}>
       {children}
     </AuthContext.Provider>
   )
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error('useAuth must be used inside AuthProvider')
-  }
-
-  return context
+  return useContext(AuthContext)
 }

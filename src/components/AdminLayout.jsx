@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { logout as apiLogout } from '../api/accountApi'
 import Logo from './Logo'
 
 // Menu items follow the "Global platform dashboard" prototype.
@@ -32,7 +33,8 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false) // mobile sidebar
 
   async function handleLogout() {
-    await logout()
+    try { await apiLogout() } catch { /* ignore */ }
+    logout()
     navigate('/login', { replace: true })
   }
 
