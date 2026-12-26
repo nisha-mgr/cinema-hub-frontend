@@ -4,8 +4,10 @@ import AdminLayout from './components/AdminLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/admin/Dashboard'
 import CinemaPartners from './pages/admin/CinemaPartners'
+import Users from './pages/admin/Users'
 import ComingSoon from './pages/admin/ComingSoon'
 
+import Landing from './pages/public/Landing'
 import CinemaRegister from './pages/public/CinemaRegister'
 import CustomerRegister from './pages/public/CustomerRegister'
 import OwnerPortal from './pages/owner/OwnerPortal'
@@ -14,9 +16,9 @@ import CustomerHome from './pages/customer/CustomerHome'
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signin" element={<Navigate to="/login" replace />} />
-      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/register/customer" element={<CustomerRegister />} />
       <Route path="/register/cinema" element={<CinemaRegister />} />
       <Route path="/owner" element={<OwnerPortal />} />
@@ -27,30 +29,22 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="cinemas" element={<CinemaPartners />} />
-          <Route
-            path="users"
-            element={
-              <ComingSoon
-                title="User Management"
-                description="View registered users, manage customer, cinema and platform administrator accounts, and suspend accounts that violate platform policies."
-              />
-            }
-          />
-          <Route
-            path="movies"
-            element={
-              <ComingSoon
-                title="Movie Catalog"
-                description="Add, update and deactivate movies in the centralized catalog, including posters, genres, languages and descriptions."
-              />
-            }
-          />
+          <Route path="users" element={<Users />} />
           <Route
             path="bookings"
             element={
               <ComingSoon
                 title="Bookings & Payments"
-                description="View bookings across all cinemas, search by booking ID or customer, and monitor booking and payment statuses and reported payment issues."
+                description="View bookings across all cinemas, search by booking ID or customer, and monitor booking and payment statuses."
+              />
+            }
+          />
+          <Route
+            path="reviews"
+            element={
+              <ComingSoon
+                title="Review Moderation"
+                description="View and moderate movie reviews across all cinemas; hide or remove inappropriate or fake reviews."
               />
             }
           />
@@ -67,15 +61,15 @@ export default function App() {
             path="settings"
             element={
               <ComingSoon
-                title="Platform Management"
-                description="Platform-wide settings, system notifications, user complaints and support requests, and promotional campaigns."
+                title="Platform Settings"
+                description="Manage platform-wide settings and system notifications."
               />
             }
           />
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

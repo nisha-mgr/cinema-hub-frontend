@@ -1,68 +1,97 @@
 import axios from 'axios'
 
-// All requests go through the Vite proxy: /django/login/ -> http://127.0.0.1:8000/login/
-// (see vite.config.js). This keeps cookies and CSRF working without CORS.
-export const API_URL = '/django'
+// All requests go through the Vite proxy: /api/auth/login/ -> http://127.0.0.1:8000/api/auth/login/
+// (see vite.config.js).
+export const API_URL = import.meta.env.VITE_API_URL || '/api'
 
-// Direct link to Django itself. Only used for "Open in Django Admin" links.
-// Uses the same hostname as this page so the login cookie is shared (cookies ignore ports).
-export const DJANGO_URL =
-  import.meta.env.VITE_DJANGO_URL || `${window.location.protocol}//${window.location.hostname}:8000`
+const ACCESS_KEY = 'chAccess'
+const REFRESH_KEY = 'chRefresh'
 
-const api = axios.create({
-  baseURL: API_URL,
-  withCredentials: true,
+export function getAccessToken() {
+  return localStorage.getItem(ACCESS_KEY)
+}
+
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_KEY)
+}
+
+// Save the tokens returned by login / register.
+export function setTokens({ access, refresh }) {
+  if (access) localStorage.setItem(ACCESS_KEY, access)
+  if (refresh) localStorage.setItem(REFRESH_KEY, refresh)
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+}
+
+const api = axios.create({ baseURL: API_URL })
+
+// Attach the access token to every request.
+api.interceptors.request.use((config) => {
+  const token = getAccessToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
 })
 
-// Get a cookie by name
-export function getCookie(name) {
-  const cookies = document.cookie.split(';')
+// If the access token has expired, get a new one once and retry the request.
+let refreshing = null
 
-  for (const cookie of cookies) {
-    const [key, ...value] = cookie.trim().split('=')
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config
+    const refresh = getRefreshToken()
+    const url = original?.url || ''
+    const canRetry =
+      error.response?.status === 401 &&
+      refresh &&
+      !original._retry &&
+      !url.includes('/auth/login/') &&
+      !url.includes('/auth/refresh/')
 
-    if (key === name) {
-      return decodeURIComponent(value.join('='))
+    if (!canRetry) return Promise.reject(error)
+
+    original._retry = true
+    try {
+      refreshing = refreshing || axios.post(`${API_URL}/auth/refresh/`, { refresh })
+      const res = await refreshing
+      refreshing = null
+      localStorage.setItem(ACCESS_KEY, res.data.access)
+      original.headers.Authorization = `Bearer ${res.data.access}`
+      return api(original)
+    } catch (refreshError) {
+      refreshing = null
+      clearTokens()
+      localStorage.removeItem('chUser')
+      window.location.href = '/login'
+      return Promise.reject(refreshError)
     }
-  }
+  },
+)
 
-  return null
-}
-
-// Get a CSRF token from Django (the login page sets the csrftoken cookie)
-export async function getCsrfToken() {
-  await api.get('/login/')
-
-  const token = getCookie('csrftoken')
-
-  if (!token) {
-    throw new Error('CSRF token not found. Please refresh the page and try again.')
-  }
-
-  return token
-}
-
-// Turn any axios error into a message that is safe to show to the user.
+// Turn any axios error into a readable message.
+// The backend always sends {"detail": "...", "errors": {...}}.
 export function errorMessage(error) {
+  const data = error.response?.data
+
+  if (data) {
+    if (data.errors && typeof data.errors === 'object') {
+      const first = Object.values(data.errors)[0]
+      if (Array.isArray(first) && first.length) return String(first[0])
+      if (typeof first === 'string') return first
+    }
+    if (typeof data.detail === 'string') return data.detail
+  }
+
   if (!error.response) {
-    return error.message && !error.request
-      ? error.message
-      : 'Cannot connect to Django. Make sure the backend server is running.'
+    return 'Cannot connect to the server. Make sure the backend is running.'
   }
-
-  const status = error.response.status
-  const method = (error.config?.method || 'get').toLowerCase()
-
-  if (status === 403) {
-    return method === 'get'
-      ? 'You do not have permission to view this.'
-      : 'CSRF verification failed. Please refresh and try again.'
+  if (error.response.status >= 500) {
+    return 'A server error occurred. Please try again later.'
   }
-
-  if (status === 404) return 'The requested backend URL was not found.'
-  if (status >= 500) return 'A server error occurred. Please try again later.'
-
-  return `Request failed with status ${status}.`
+  return `Request failed with status ${error.response.status}.`
 }
 
 export default api
