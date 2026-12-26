@@ -4,6 +4,7 @@ import AdminLayout from './components/AdminLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/admin/Dashboard'
 import CinemaPartners from './pages/admin/CinemaPartners'
+import Users from './pages/admin/Users'
 import ComingSoon from './pages/admin/ComingSoon'
 
 import CinemaRegister from './pages/public/CinemaRegister'
@@ -27,15 +28,7 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="cinemas" element={<CinemaPartners />} />
-          <Route
-            path="users"
-            element={
-              <ComingSoon
-                title="User Management"
-                description="View registered users, manage customer, cinema owner and platform administrator accounts, and suspend accounts that violate platform policies."
-              />
-            }
-          />
+          <Route path="users" element={<Users />} />
           <Route
             path="bookings"
             element={

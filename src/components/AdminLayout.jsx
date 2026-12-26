@@ -82,7 +82,7 @@ export default function AdminLayout() {
           </button>
           <div className="ml-auto flex items-center gap-4">
             <div className="text-right leading-tight">
-              <div className="text-sm font-bold">{user.username}</div>
+              <div className="text-sm font-bold">{user.full_name || user.email}</div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-brand">Platform Admin</div>
             </div>
             <button

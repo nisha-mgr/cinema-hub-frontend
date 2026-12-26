@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react'
+import { clearTokens } from '../api/axios'
 
 const AuthContext = createContext(null)
 
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    clearTokens()
     setUser(null)
   }
 

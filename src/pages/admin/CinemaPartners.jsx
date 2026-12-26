@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, PauseCircle, PlayCircle, X } from 'lucide-react'
 import StatusBadge from '../../components/StatusBadge'
 import { cinemaAction, getCinemas } from '../../api/adminApi'
 import { errorMessage } from '../../api/axios'
@@ -8,6 +8,7 @@ const tabs = [
   { value: 'all', label: 'All' },
   { value: 'pending', label: 'Pending' },
   { value: 'approved', label: 'Approved' },
+  { value: 'suspended', label: 'Suspended' },
   { value: 'rejected', label: 'Rejected' },
 ]
 
@@ -67,7 +68,7 @@ export default function CinemaPartners() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Cinema Partners & Tenants</h1>
           <p className="mt-1 text-sm text-muted">
-            Review registration applications, then approve or reject them.
+            Review registration applications, approve or reject them, and suspend or reactivate approved cinemas.
           </p>
         </div>
       </div>
@@ -98,7 +99,7 @@ export default function CinemaPartners() {
           <thead className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
             <tr>
               <th className="px-5 py-3">Cinema</th>
-              <th className="px-5 py-3">City</th>
+              <th className="px-5 py-3">Address</th>
               <th className="px-5 py-3">Manager</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3 text-right">Actions</th>
@@ -116,7 +117,7 @@ export default function CinemaPartners() {
             {!loading && visible.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-5 py-10 text-center text-muted">
-                  No applications found.
+                  No cinemas found.
                 </td>
               </tr>
             )}
@@ -125,29 +126,50 @@ export default function CinemaPartners() {
               visible.map((a) => (
                 <tr key={a.id} className="border-b border-line last:border-0">
                   <td className="px-5 py-4 font-bold">{a.name}</td>
-                  <td className="px-5 py-4">{a.city}</td>
-                  <td className="px-5 py-4">{a.manager}</td>
+                  <td className="px-5 py-4">{a.address || '—'}</td>
+                  <td className="px-5 py-4">
+                    <div>{a.manager}</div>
+                    <div className="text-xs text-muted">{a.ownerEmail}</div>
+                  </td>
                   <td className="px-5 py-4">
                     <StatusBadge status={a.status} />
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-2">
-                      {a.status !== 'approved' && (
+                      {a.status === 'pending' && (
+                        <>
+                          <button
+                            onClick={() => handleAction(a.id, 'approve')}
+                            disabled={busyId === a.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                          >
+                            <Check size={14} /> Approve
+                          </button>
+                          <button
+                            onClick={() => handleAction(a.id, 'reject')}
+                            disabled={busyId === a.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-bold text-red-400 transition hover:bg-red-500/25 disabled:opacity-50"
+                          >
+                            <X size={14} /> Reject
+                          </button>
+                        </>
+                      )}
+                      {a.status === 'approved' && (
                         <button
-                          onClick={() => handleAction(a.id, 'approve')}
+                          onClick={() => handleAction(a.id, 'suspend')}
+                          disabled={busyId === a.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-orange-500/15 px-3 py-1.5 text-xs font-bold text-orange-400 transition hover:bg-orange-500/25 disabled:opacity-50"
+                        >
+                          <PauseCircle size={14} /> Suspend
+                        </button>
+                      )}
+                      {a.status === 'suspended' && (
+                        <button
+                          onClick={() => handleAction(a.id, 'activate')}
                           disabled={busyId === a.id}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400 transition hover:bg-emerald-500/25 disabled:opacity-50"
                         >
-                          <Check size={14} /> Approve
-                        </button>
-                      )}
-                      {a.status === 'pending' && (
-                        <button
-                          onClick={() => handleAction(a.id, 'reject')}
-                          disabled={busyId === a.id}
-                          className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-bold text-red-400 transition hover:bg-red-500/25 disabled:opacity-50"
-                        >
-                          <X size={14} /> Reject
+                          <PlayCircle size={14} /> Activate
                         </button>
                       )}
                     </div>

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { messageOf, registerCustomer } from '../../api/accountApi'
+import { useAuth } from '../../context/AuthContext'
 import { AuthShell, ErrorBox, SubmitButton, TextField } from '../../components/FormParts'
 
 export default function CustomerRegister() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ username: '', email: '', phone: '', password: '' })
+  const { setUser } = useAuth()
+  const [form, setForm] = useState({ full_name: '', email: '', phone: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -16,7 +18,13 @@ export default function CustomerRegister() {
     setBusy(true)
     setError('')
     try {
-      await registerCustomer({ ...form, username: form.username.trim(), email: form.email.trim(), phone: form.phone.trim() })
+      const user = await registerCustomer({
+        ...form,
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+      })
+      setUser(user)
       navigate('/account', { replace: true })
     } catch (err) {
       setError(messageOf(err))
@@ -32,7 +40,7 @@ export default function CustomerRegister() {
       footer={<>Already registered? <Link className="font-bold text-white" to="/signin">Sign in</Link></>}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <TextField label="Username" value={form.username} onChange={set('username')} required autoComplete="username" />
+        <TextField label="Full name" value={form.full_name} onChange={set('full_name')} required autoComplete="name" />
         <TextField label="Email" type="email" value={form.email} onChange={set('email')} required autoComplete="email" />
         <TextField label="Phone" type="tel" value={form.phone} onChange={set('phone')} required autoComplete="tel" />
         <TextField label="Password" type="password" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" hint="At least 8 characters." />

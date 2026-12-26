@@ -1,36 +1,41 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, Store, User, Users } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, Store, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { loginAny, messageOf } from '../api/accountApi'
+import { clearTokens } from '../api/axios'
 import Logo from '../components/Logo'
 
 const ROLES = [
-  { key: 'customer', label: 'Customer',     icon: Users,       subtitle: 'Sign in to book tickets and manage your account.' },
-  { key: 'vendor',   label: 'Cinema Owner', icon: Store,       subtitle: 'Sign in to manage your cinema and showtimes.' },
-  { key: 'admin',    label: 'Admin',         icon: ShieldCheck, subtitle: 'Platform administrator access only.' },
+  { key: 'customer', label: 'Customer',     role: 'customer',       icon: Users,       subtitle: 'Sign in to book tickets and manage your account.' },
+  { key: 'owner',    label: 'Cinema Owner', role: 'cinema_owner',   icon: Store,       subtitle: 'Sign in to manage your cinema and showtimes.' },
+  { key: 'admin',    label: 'Admin',        role: 'platform_admin', icon: ShieldCheck, subtitle: 'Platform administrator access only.' },
 ]
+
+const HOME_BY_ROLE = {
+  platform_admin: '/admin',
+  cinema_owner: '/owner',
+  customer: '/account',
+}
 
 export default function Login() {
   const { user, setUser } = useAuth()
   const navigate = useNavigate()
   const [tab, setTab]               = useState('customer')
-  const [username, setUsername]     = useState('')
+  const [email, setEmail]           = useState('')
   const [password, setPassword]     = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError]           = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user) {
-    if (user.role === 'admin')    return <Navigate to="/admin"   replace />
-    if (user.role === 'owner')    return <Navigate to="/owner"   replace />
-    if (user.role === 'customer') return <Navigate to="/account" replace />
+  if (user && HOME_BY_ROLE[user.role]) {
+    return <Navigate to={HOME_BY_ROLE[user.role]} replace />
   }
 
   function switchTab(key) {
     setTab(key)
     setError('')
-    setUsername('')
+    setEmail('')
     setPassword('')
   }
 
@@ -39,20 +44,22 @@ export default function Login() {
     setError('')
     setSubmitting(true)
     try {
-      const result = await loginAny(username.trim(), password)
+      const result = await loginAny(email.trim(), password)
 
       // Validate the role matches the selected tab
-      const expectedRole = tab === 'vendor' ? 'owner' : tab
+      const expectedRole = ROLES.find((r) => r.key === tab).role
       if (result.role !== expectedRole) {
-        if (result.role === 'admin')    throw new Error('This account is a Platform Admin. Please use the Admin tab.')
-        if (result.role === 'owner')    throw new Error('This account is a Cinema Owner. Please use the Cinema Owner tab.')
-        if (result.role === 'customer') throw new Error('This account is a Customer. Please use the Customer tab.')
+        if (result.role === 'platform_admin') throw new Error('This account is a Platform Admin. Please use the Admin tab.')
+        if (result.role === 'cinema_owner')   throw new Error('This account is a Cinema Owner. Please use the Cinema Owner tab.')
+        if (result.role === 'customer')       throw new Error('This account is a Customer. Please use the Customer tab.')
+        if (result.role === 'cinema_staff') {
+          clearTokens()
+          throw new Error('Cinema staff sign-in will be available with the staff portal.')
+        }
       }
 
       setUser(result)
-      if (result.role === 'admin')    navigate('/admin',   { replace: true })
-      else if (result.role === 'owner')    navigate('/owner',   { replace: true })
-      else                                 navigate('/account', { replace: true })
+      navigate(HOME_BY_ROLE[result.role], { replace: true })
     } catch (err) {
       setError(messageOf(err) || 'Something went wrong. Please try again.')
     } finally {
@@ -104,19 +111,20 @@ export default function Login() {
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label htmlFor="username" className="mb-1.5 block text-xs font-bold">
-                  Username
+                <label htmlFor="email" className="mb-1.5 block text-xs font-bold">
+                  Email
                 </label>
                 <div className="relative">
-                  <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                  <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                   <input
-                    id="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    autoComplete="username"
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
                     required
                     className="w-full rounded-lg border border-line bg-bg py-3 pl-10 pr-3 text-sm outline-none focus:border-brand"
-                    placeholder="Your username"
+                    placeholder="you@example.com"
                   />
                 </div>
               </div>

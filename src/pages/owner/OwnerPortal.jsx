@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Loader2, Clock, XCircle, AlertTriangle, Store, MapPin, Phone, Mail } from 'lucide-react'
-import { getOwnerInfo } from '../../api/portalApi'
+import { applyCinema, getOwnerInfo } from '../../api/portalApi'
+import { messageOf } from '../../api/accountApi'
 import { useAuth } from '../../context/AuthContext'
 import PageShell from '../../components/PageShell'
+import { ErrorBox, SubmitButton, TextField } from '../../components/FormParts'
 
 const STATUS_CONFIG = {
   pending: {
@@ -20,7 +22,7 @@ const STATUS_CONFIG = {
     bg: 'bg-red-500/15 border-red-500/30',
     badge: 'bg-red-500/15 text-red-400',
     title: 'Application Rejected',
-    message: 'Unfortunately your application has been rejected. Please contact platform support for more information.',
+    message: 'Unfortunately your application has been rejected. You can update the details below and submit it again.',
   },
   suspended: {
     icon: AlertTriangle,
@@ -32,17 +34,70 @@ const STATUS_CONFIG = {
   },
 }
 
+// Form used to submit a first application or re-submit a rejected one.
+function CinemaApplicationForm({ initial, onSubmitted }) {
+  const [form, setForm] = useState({
+    cinema_name: initial?.name || '',
+    description: initial?.description || '',
+    address: initial?.address || '',
+    phone: initial?.phone || '',
+    email: initial?.email || '',
+  })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await applyCinema({
+        cinema_name: form.cinema_name.trim(),
+        description: form.description.trim(),
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+      })
+      await onSubmitted()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4 text-left">
+      <TextField label="Cinema name" value={form.cinema_name} onChange={set('cinema_name')} required />
+      <TextField label="Description" value={form.description} onChange={set('description')} placeholder="A short description of your cinema (optional)" />
+      <TextField label="Address" value={form.address} onChange={set('address')} required />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Cinema phone" type="tel" value={form.phone} onChange={set('phone')} required />
+        <TextField label="Cinema email" type="email" value={form.email} onChange={set('email')} required />
+      </div>
+      <ErrorBox>{error}</ErrorBox>
+      <SubmitButton busy={busy}>{initial ? 'Re-submit application' : 'Submit application'}</SubmitButton>
+    </form>
+  )
+}
+
 export default function OwnerPortal() {
   const { user } = useAuth()
   const [info, setInfo] = useState(undefined)
 
-  useEffect(() => {
-    getOwnerInfo()
+  function reload() {
+    return getOwnerInfo()
       .then(setInfo)
       .catch(() => setInfo(null))
+  }
+
+  useEffect(() => {
+    reload()
   }, [])
 
-  if (!user || user.role !== 'owner') return <Navigate to="/login" replace />
+  if (!user || user.role !== 'cinema_owner') return <Navigate to="/login" replace />
   if (info === undefined) return (
     <PageShell subtitle="Cinema Manager">
       <div className="grid place-items-center py-24">
@@ -50,7 +105,25 @@ export default function OwnerPortal() {
       </div>
     </PageShell>
   )
-  if (info === null) return <Navigate to="/login" replace />
+
+  // ── No cinema application yet: show the application form ─────────────────
+  if (info === null) {
+    return (
+      <PageShell subtitle="Cinema Manager">
+        <div className="mx-auto max-w-lg space-y-6">
+          <div className="text-center">
+            <h1 className="text-2xl font-extrabold tracking-tight">Register your cinema</h1>
+            <p className="mt-2 text-sm text-muted">
+              Submit your cinema details. The platform administrator will review your application.
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-6">
+            <CinemaApplicationForm onSubmitted={reload} />
+          </div>
+        </div>
+      </PageShell>
+    )
+  }
 
   // ── Approved: show dashboard ──────────────────────────────────────────────
   if (info.status === 'approved') {
@@ -76,10 +149,9 @@ export default function OwnerPortal() {
             <div className="grid gap-3 sm:grid-cols-2">
               {[
                 { icon: Store,   label: 'Cinema Name', value: info.name },
-                { icon: MapPin,  label: 'City',         value: info.city },
-                { icon: MapPin,  label: 'Address',      value: info.address },
-                { icon: Phone,   label: 'Phone',        value: info.phone || '—' },
-                { icon: Mail,    label: 'Email',        value: info.email  || '—' },
+                { icon: MapPin,  label: 'Address',     value: info.address || '—' },
+                { icon: Phone,   label: 'Phone',       value: info.phone || '—' },
+                { icon: Mail,    label: 'Email',       value: info.email  || '—' },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="flex items-center gap-3 rounded-lg bg-bg px-4 py-3 text-sm">
                   <Icon size={15} className="shrink-0 text-muted" />
@@ -88,6 +160,9 @@ export default function OwnerPortal() {
                 </div>
               ))}
             </div>
+            {info.description && (
+              <p className="mt-4 text-sm text-muted">{info.description}</p>
+            )}
           </div>
 
           {/* Coming soon */}
@@ -107,7 +182,7 @@ export default function OwnerPortal() {
 
   return (
     <PageShell subtitle="Cinema Manager">
-      <div className="grid place-items-center py-16 px-4">
+      <div className="grid place-items-center py-10 px-4">
         <div className="w-full max-w-lg text-center space-y-6">
 
           <div className={`mx-auto grid h-20 w-20 place-items-center rounded-2xl border ${cfg.bg}`}>
@@ -136,6 +211,12 @@ export default function OwnerPortal() {
           </div>
 
           <p className="text-sm text-muted leading-relaxed">{cfg.message}</p>
+
+          {info.status === 'rejected' && (
+            <div className="rounded-xl border border-line bg-surface p-6">
+              <CinemaApplicationForm initial={info} onSubmitted={reload} />
+            </div>
+          )}
         </div>
       </div>
     </PageShell>

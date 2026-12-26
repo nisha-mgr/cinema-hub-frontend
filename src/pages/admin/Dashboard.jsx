@@ -8,7 +8,7 @@ import { errorMessage } from '../../api/axios'
 // Platform Administrator modules from the project BR, and whether they are built yet.
 const modules = [
   { label: 'Cinema Management', text: 'Review registrations, approve or reject cinemas', to: '/admin/cinemas', ready: true },
-  { label: 'User Management', text: 'Manage customer, cinema owner and admin accounts', to: '/admin/users', ready: false },
+  { label: 'User Management', text: 'Manage customer, cinema owner and admin accounts', to: '/admin/users', ready: true },
   { label: 'Bookings & Payments', text: 'Monitor bookings and payment statuses', to: '/admin/bookings', ready: false },
   { label: 'Review Moderation', text: 'Hide or remove inappropriate or fake reviews', to: '/admin/reviews', ready: false },
   { label: 'Reports & Analytics', text: 'Platform-wide sales, trends and cinema performance', to: '/admin/reports', ready: false },
