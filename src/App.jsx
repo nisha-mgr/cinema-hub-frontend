@@ -7,6 +7,7 @@ import CinemaPartners from './pages/admin/CinemaPartners'
 import Users from './pages/admin/Users'
 import ComingSoon from './pages/admin/ComingSoon'
 
+import Landing from './pages/public/Landing'
 import CinemaRegister from './pages/public/CinemaRegister'
 import CustomerRegister from './pages/public/CustomerRegister'
 import OwnerPortal from './pages/owner/OwnerPortal'
@@ -15,9 +16,9 @@ import CustomerHome from './pages/customer/CustomerHome'
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signin" element={<Navigate to="/login" replace />} />
-      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/register/customer" element={<CustomerRegister />} />
       <Route path="/register/cinema" element={<CinemaRegister />} />
       <Route path="/owner" element={<OwnerPortal />} />
@@ -68,7 +69,7 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
