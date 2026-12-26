@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  BadgeCheck,
-  Banknote,
-  Clapperboard,
+  BarChart3,
   LayoutDashboard,
   LogOut,
   Menu,
   Settings,
+  Star,
   Store,
+  Ticket,
   Users,
   X,
 } from 'lucide-react'
@@ -19,12 +19,12 @@ import Logo from './Logo'
 // Menu items follow the "Global platform dashboard" prototype.
 const links = [
   { to: '/admin', label: 'Platform Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/cinemas', label: 'Cinema Partners & Tenants', icon: Store },
-  { to: '/admin/movies', label: 'Global Movie Catalog', icon: Clapperboard },
-  { to: '/admin/financials', label: 'Financials & Payouts', icon: Banknote },
+  { to: '/admin/cinemas', label: 'Cinemas', icon: Store },
   { to: '/admin/users', label: 'User Management', icon: Users },
-  { to: '/admin/compliance', label: 'Compliance & Verifications', icon: BadgeCheck },
-  { to: '/admin/settings', label: 'System Health & Settings', icon: Settings },
+  { to: '/admin/bookings', label: 'Bookings & Payments', icon: Ticket },
+  { to: '/admin/reviews', label: 'Review Moderation', icon: Star },
+  { to: '/admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
+  { to: '/admin/settings', label: 'Platform Settings', icon: Settings },
 ]
 
 export default function AdminLayout() {

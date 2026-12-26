@@ -32,16 +32,7 @@ export default function App() {
             element={
               <ComingSoon
                 title="User Management"
-                description="View registered users, manage customer, cinema and platform administrator accounts, and suspend accounts that violate platform policies."
-              />
-            }
-          />
-          <Route
-            path="movies"
-            element={
-              <ComingSoon
-                title="Movie Catalog"
-                description="Add, update and deactivate movies in the centralized catalog, including posters, genres, languages and descriptions."
+                description="View registered users, manage customer, cinema owner and platform administrator accounts, and suspend accounts that violate platform policies."
               />
             }
           />
@@ -50,7 +41,16 @@ export default function App() {
             element={
               <ComingSoon
                 title="Bookings & Payments"
-                description="View bookings across all cinemas, search by booking ID or customer, and monitor booking and payment statuses and reported payment issues."
+                description="View bookings across all cinemas, search by booking ID or customer, and monitor booking and payment statuses."
+              />
+            }
+          />
+          <Route
+            path="reviews"
+            element={
+              <ComingSoon
+                title="Review Moderation"
+                description="View and moderate movie reviews across all cinemas; hide or remove inappropriate or fake reviews."
               />
             }
           />
@@ -67,8 +67,8 @@ export default function App() {
             path="settings"
             element={
               <ComingSoon
-                title="Platform Management"
-                description="Platform-wide settings, system notifications, user complaints and support requests, and promotional campaigns."
+                title="Platform Settings"
+                description="Manage platform-wide settings and system notifications."
               />
             }
           />

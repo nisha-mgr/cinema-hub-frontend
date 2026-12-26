@@ -8,11 +8,11 @@ import { errorMessage } from '../../api/axios'
 // Platform Administrator modules from the project BR, and whether they are built yet.
 const modules = [
   { label: 'Cinema Management', text: 'Review registrations, approve or reject cinemas', to: '/admin/cinemas', ready: true },
-  { label: 'User Management', text: 'Manage customer, cinema and admin accounts', to: '/admin/users', ready: false },
-  { label: 'Movie Catalog', text: 'Add and update movies in the central catalog', to: '/admin/movies', ready: false },
+  { label: 'User Management', text: 'Manage customer, cinema owner and admin accounts', to: '/admin/users', ready: false },
   { label: 'Bookings & Payments', text: 'Monitor bookings and payment statuses', to: '/admin/bookings', ready: false },
+  { label: 'Review Moderation', text: 'Hide or remove inappropriate or fake reviews', to: '/admin/reviews', ready: false },
   { label: 'Reports & Analytics', text: 'Platform-wide sales, trends and cinema performance', to: '/admin/reports', ready: false },
-  { label: 'Platform Management', text: 'Settings, notifications, complaints, promotions', to: '/admin/settings', ready: false },
+  { label: 'Platform Settings', text: 'Platform-wide settings and system notifications', to: '/admin/settings', ready: false },
 ]
 
 export default function Dashboard() {
@@ -44,7 +44,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Admin Dashboard</h1>
           <p className="mt-1 text-sm text-muted">
-            Overview of partner cinemas, ticket transactions and active catalog movies.
+            Overview of registered cinemas, customers and ticket transactions.
           </p>
         </div>
         <Link
